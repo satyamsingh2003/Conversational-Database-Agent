@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI Agent Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg-main: #0f0f0f;
+    --bg-sidebar: #171717;
+    --bg-hover: #1f1f1f;
+    --bg-input: #1a1a1a;
+    --bg-user: #2a2a2a;
+    --bg-bot: #111111;
+    --border: #2a2a2a;
+    --text-primary: #ececec;
+    --text-secondary: #888;
+    --text-muted: #555;
+    --accent: #10a37f;
+    --accent-hover: #0e9370;
+    --accent-glow: rgba(16,163,127,0.15);
+    --danger: #e05252;
+    --font-main: 'Sora', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --radius: 12px;
+    --sidebar-w: 260px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-main);
+    background: var(--bg-main);
+    color: var(--text-primary);
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: var(--sidebar-w);
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 16px 12px;
+    flex-shrink: 0;
+  }
+
+  .sidebar-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px 20px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.3px;
+  }
+
+  .logo-icon {
+    width: 30px; height: 30px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: grid; place-items: center;
+    font-size: 16px;
+  }
+
+  .new-chat-btn {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-family: var(--font-main);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    margin-bottom: 20px;
+  }
+  .new-chat-btn:hover { background: var(--bg-hover); border-color: #3a3a3a; }
+
+  .sidebar-section-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    padding: 0 10px;
+    margin-bottom: 6px;
+  }
+
+  .chat-history { flex: 1; overflow-y: auto; }
+  .chat-history::-webkit-scrollbar { width: 4px; }
+  .chat-history::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .history-item {
+    padding: 8px 10px;
+    border-radius: 7px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background 0.12s, color 0.12s;
+  }
+  .history-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .history-item.active { background: var(--bg-hover); color: var(--text-primary); }
+
+  .sidebar-footer {
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+    margin-top: 10px;
+  }
+
+  .user-pill {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .user-pill:hover { background: var(--bg-hover); }
+
+  .avatar {
+    width: 30px; height: 30px;
+    background: linear-gradient(135deg, #10a37f, #0d7a5f);
+    border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 12px; font-weight: 600;
+    color: white; flex-shrink: 0;
+  }
+
+  .user-info { flex: 1; min-width: 0; }
+  .user-name { font-size: 13px; font-weight: 500; }
+  .user-sub { font-size: 11px; color: var(--text-muted); }
+
+  /* ── MAIN AREA ── */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    height: 52px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .model-badge {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  .model-dot {
+    width: 7px; height: 7px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.85); }
+  }
+
+  .session-id-badge {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+  }
+
+  /* ── MESSAGES ── */
+  .messages-wrap {
+    flex: 1;
+    overflow-y: auto;
+    scroll-behavior: smooth;
+  }
+  .messages-wrap::-webkit-scrollbar { width: 5px; }
+  .messages-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; }
+
+  .messages-inner {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 28px 20px 120px;
+  }
+
+  /* Welcome */
+  .welcome {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 60vh;
+    text-align: center;
+    animation: fadeUp 0.5s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .welcome-icon {
+    width: 56px; height: 56px;
+    background: linear-gradient(135deg, var(--accent), #0d7a5f);
+    border-radius: 16px;
+    display: grid; place-items: center;
+    font-size: 26px;
+    margin-bottom: 18px;
+    box-shadow: 0 0 40px var(--accent-glow);
+  }
+
+  .welcome h1 {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+    margin-bottom: 8px;
+  }
+
+  .welcome p {
+    font-size: 14px;
+    color: var(--text-secondary);
+    max-width: 420px;
+    line-height: 1.6;
+    margin-bottom: 28px;
+  }
+
+  .quick-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    width: 100%;
+    max-width: 500px;
+  }
+
+  .quick-btn {
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    color: var(--text-primary);
+    font-family: var(--font-main);
+  }
+  .quick-btn:hover { background: var(--bg-hover); border-color: #3a3a3a; transform: translateY(-1px); }
+
+  .quick-btn-icon { font-size: 18px; margin-bottom: 6px; }
+  .quick-btn-label { font-size: 13px; font-weight: 500; }
+  .quick-btn-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  /* Message rows */
+  .msg-row {
+    display: flex;
+    gap: 14px;
+    margin-bottom: 6px;
+    animation: fadeUp 0.3s ease both;
+  }
+
+  .msg-row.user { flex-direction: row-reverse; }
+
+  .msg-avatar {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: grid; place-items: center;
+    font-size: 13px;
+    font-weight: 600;
+    margin-top: 2px;
+  }
+
+  .msg-row.bot .msg-avatar {
+    background: linear-gradient(135deg, var(--accent), #0d7a5f);
+    color: white;
+  }
+
+  .msg-row.user .msg-avatar {
+    background: #333;
+    color: var(--text-secondary);
+  }
+
+  .msg-bubble {
+    max-width: 82%;
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.7;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+
+  .msg-row.user .msg-bubble {
+    background: var(--bg-user);
+    border: 1px solid #333;
+    border-top-right-radius: 4px;
+  }
+
+  .msg-row.bot .msg-bubble {
+    background: transparent;
+    border: none;
+    border-top-left-radius: 4px;
+    padding-left: 0;
+  }
+
+  /* Code blocks inside bot messages */
+  .msg-bubble code {
+    font-family: var(--font-mono);
+    background: #1e1e1e;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-size: 12.5px;
+    color: #7ec8a4;
+  }
+
+  .msg-bubble pre {
+    background: #141414;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    margin: 8px 0;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: #b8e0cc;
+  }
+
+  .msg-bubble pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+  }
+
+  /* Typing indicator */
+  .typing-indicator {
+    display: flex; align-items: center; gap: 5px;
+    padding: 14px 0;
+  }
+  .typing-dot {
+    width: 7px; height: 7px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: bounce 1.2s infinite;
+  }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+    30% { transform: translateY(-6px); opacity: 1; }
+  }
+
+  /* ── INPUT AREA ── */
+  .input-area {
+    position: relative;
+    padding: 14px 20px 20px;
+    background: var(--bg-main);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .input-box {
+    max-width: 720px;
+    margin: 0 auto;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 10px 14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .input-box:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  #chat-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-primary);
+    font-family: var(--font-main);
+    font-size: 14px;
+    line-height: 1.6;
+    resize: none;
+    max-height: 180px;
+    overflow-y: auto;
+    padding: 4px 0;
+  }
+  #chat-input::placeholder { color: var(--text-muted); }
+  #chat-input::-webkit-scrollbar { width: 3px; }
+  #chat-input::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .send-btn {
+    width: 34px; height: 34px;
+    background: var(--accent);
+    border: none;
+    border-radius: 9px;
+    cursor: pointer;
+    display: grid; place-items: center;
+    flex-shrink: 0;
+    transition: background 0.15s, transform 0.1s;
+    color: white;
+  }
+  .send-btn:hover { background: var(--accent-hover); transform: scale(1.05); }
+  .send-btn:disabled { background: #2a2a2a; cursor: not-allowed; transform: none; }
+
+  .send-btn svg { width: 16px; height: 16px; }
+
+  .input-hint {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 8px;
+    max-width: 720px;
+    margin-left: auto; margin-right: auto;
+  }
+
+  /* Error toast */
+  .toast {
+    position: fixed;
+    bottom: 90px; left: 50%; transform: translateX(-50%);
+    background: var(--danger);
+    color: white;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    z-index: 999;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Scrollbar global */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; }
+
+  /* Responsive */
+  @media (max-width: 640px) {
+    .sidebar { display: none; }
+    .quick-actions { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">🤖</div>
+    AI Agent
+  </div>
+
+  <button class="new-chat-btn" onclick="newChat()">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    New chat
+  </button>
+
+  <div class="sidebar-section-label">Recent</div>
+  <div class="chat-history" id="chat-history"></div>
+
+  <div class="sidebar-footer">
+    <div class="user-pill">
+      <div class="avatar">SA</div>
+      <div class="user-info">
+        <div class="user-name">Satyam</div>
+        <div class="user-sub">Agent Chat</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="model-badge">
+      <span class="model-dot"></span>
+      Qwen3-4B · vLLM
+    </div>
+    <div class="session-id-badge" id="session-display">session: —</div>
+  </div>
+
+  <!-- Messages -->
+  <div class="messages-wrap" id="messages-wrap">
+    <div class="messages-inner" id="messages">
+      <!-- Welcome screen -->
+      <div class="welcome" id="welcome-screen">
+        <div class="welcome-icon">🤖</div>
+        <h1>Where should we begin?</h1>
+        <p>Ask me anything — I can search the web, query your database, create tables, insert records, and more.</p>
+        <div class="quick-actions">
+          <button class="quick-btn" onclick="quickPrompt('List all tables in the database')">
+            <div class="quick-btn-icon">🗄️</div>
+            <div class="quick-btn-label">List DB Tables</div>
+            <div class="quick-btn-sub">See what tables exist</div>
+          </button>
+          <button class="quick-btn" onclick="quickPrompt('What is the latest news in AI today?')">
+            <div class="quick-btn-icon">🌐</div>
+            <div class="quick-btn-label">Web Search</div>
+            <div class="quick-btn-sub">Search the web live</div>
+          </button>
+          <button class="quick-btn" onclick="quickPrompt('Create a table called products with id, name, price, and stock columns')">
+            <div class="quick-btn-icon">➕</div>
+            <div class="quick-btn-label">Create a Table</div>
+            <div class="quick-btn-sub">Define a new DB table</div>
+          </button>
+          <button class="quick-btn" onclick="quickPrompt('Show me all records from the employees table')">
+            <div class="quick-btn-icon">🔍</div>
+            <div class="quick-btn-label">Query Records</div>
+            <div class="quick-btn-sub">Read from a table</div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input -->
+  <div class="input-area">
+    <div class="input-box">
+      <textarea
+        id="chat-input"
+        rows="1"
+        placeholder="Ask anything…"
+        onkeydown="handleKey(event)"
+        oninput="autoResize(this)"
+      ></textarea>
+      <button class="send-btn" id="send-btn" onclick="sendMessage()" title="Send (Enter)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+    <div class="input-hint">Press <kbd style="background:#222;border:1px solid #333;border-radius:4px;padding:1px 5px;font-size:10px;">Enter</kbd> to send · <kbd style="background:#222;border:1px solid #333;border-radius:4px;padding:1px 5px;font-size:10px;">Shift+Enter</kbd> for newline</div>
+  </div>
+</main>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  const API_BASE = "http://127.0.0.1:8000";
+  let sessionId = generateSessionId();
+  let isLoading = false;
+  let chatSessions = [];
+
+  document.getElementById("session-display").textContent = `session: ${sessionId.slice(0, 8)}`;
+
+  function generateSessionId() {
+    return "sess_" + Math.random().toString(36).slice(2, 12);
+  }
+
+  function autoResize(el) {
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight, 180) + "px";
+  }
+
+  function handleKey(e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  }
+
+  function hideWelcome() {
+    const w = document.getElementById("welcome-screen");
+    if (w) w.remove();
+  }
+
+  function quickPrompt(text) {
+    document.getElementById("chat-input").value = text;
+    sendMessage();
+  }
+
+  function appendMessage(role, content) {
+    hideWelcome();
+    const wrap = document.getElementById("messages");
+
+    const row = document.createElement("div");
+    row.className = `msg-row ${role}`;
+
+    const av = document.createElement("div");
+    av.className = "msg-avatar";
+    av.textContent = role === "user" ? "SA" : "🤖";
+
+    const bubble = document.createElement("div");
+    bubble.className = "msg-bubble";
+    bubble.innerHTML = formatMessage(content);
+
+    row.appendChild(av);
+    row.appendChild(bubble);
+    wrap.appendChild(row);
+    scrollBottom();
+    return bubble;
+  }
+
+  function formatMessage(text) {
+    // Code blocks
+    text = text.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) =>
+      `<pre><code>${escapeHtml(code.trim())}</code></pre>`
+    );
+    // Inline code
+    text = text.replace(/`([^`]+)`/g, (_, c) => `<code>${escapeHtml(c)}</code>`);
+    // Bold
+    text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    // Newlines
+    text = text.replace(/\n/g, '<br>');
+    return text;
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function showTyping() {
+    hideWelcome();
+    const wrap = document.getElementById("messages");
+    const row = document.createElement("div");
+    row.className = "msg-row bot";
+    row.id = "typing-row";
+
+    const av = document.createElement("div");
+    av.className = "msg-avatar";
+    av.textContent = "🤖";
+
+    const ind = document.createElement("div");
+    ind.className = "typing-indicator";
+    ind.innerHTML = '<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
+
+    row.appendChild(av);
+    row.appendChild(ind);
+    wrap.appendChild(row);
+    scrollBottom();
+  }
+
+  function removeTyping() {
+    const t = document.getElementById("typing-row");
+    if (t) t.remove();
+  }
+
+  function scrollBottom() {
+    const w = document.getElementById("messages-wrap");
+    w.scrollTop = w.scrollHeight;
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 3500);
+  }
+
+  function setLoading(v) {
+    isLoading = v;
+    document.getElementById("send-btn").disabled = v;
+    document.getElementById("chat-input").disabled = v;
+  }
+
+  async function sendMessage() {
+    if (isLoading) return;
+    const input = document.getElementById("chat-input");
+    const msg = input.value.trim();
+    if (!msg) return;
+
+    input.value = "";
+    input.style.height = "auto";
+
+    appendMessage("user", msg);
+    showTyping();
+    setLoading(true);
+
+    // Save to sidebar history
+    if (!chatSessions.find(s => s.id === sessionId)) {
+      chatSessions.unshift({ id: sessionId, preview: msg.slice(0, 40) });
+      updateSidebarHistory();
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg, session_id: sessionId }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: res.statusText }));
+        throw new Error(err.detail || "Server error");
+      }
+
+      const data = await res.json();
+      removeTyping();
+      appendMessage("bot", data.reply);
+
+    } catch (err) {
+      removeTyping();
+      appendMessage("bot", `⚠️ Error: ${err.message}`);
+      showToast(`Request failed: ${err.message}`);
+    } finally {
+      setLoading(false);
+      input.focus();
+    }
+  }
+
+  function newChat() {
+    sessionId = generateSessionId();
+    document.getElementById("session-display").textContent = `session: ${sessionId.slice(0, 8)}`;
+    const wrap = document.getElementById("messages");
+    wrap.innerHTML = `
+      <div class="welcome" id="welcome-screen">
+        <div class="welcome-icon">🤖</div>
+        <h1>Where should we begin?</h1>
+        <p>Ask me anything — I can search the web, query your database, create tables, insert records, and more.</p>
+        <div class="quick-actions">
+          <button class="quick-btn" onclick="quickPrompt('List all tables in the database')">
+            <div class="quick-btn-icon">🗄️</div>
+            <div class="quick-btn-label">List DB Tables</div>
+            <div class="quick-btn-sub">See what tables exist</div>
+          </button>
+          <button class="quick-btn" onclick="quickPrompt('What is the latest news in AI today?')">
+            <div class="quick-btn-icon">🌐</div>
+            <div class="quick-btn-label">Web Search</div>
+            <div class="quick-btn-sub">Search the web live</div>
+          </button>
+          <button class="quick-btn" onclick="quickPrompt('Create a table called products with id, name, price, and stock columns')">
+            <div class="quick-btn-icon">➕</div>
+            <div class="quick-btn-label">Create a Table</div>
+            <div class="quick-btn-sub">Define a new DB table</div>
+          </button>
+          <button class="quick-btn" onclick="quickPrompt('Show me all records from the employees table')">
+            <div class="quick-btn-icon">🔍</div>
+            <div class="quick-btn-label">Query Records</div>
+            <div class="quick-btn-sub">Read from a table</div>
+          </button>
+        </div>
+      </div>`;
+    document.querySelectorAll(".history-item").forEach(i => i.classList.remove("active"));
+  }
+
+  function updateSidebarHistory() {
+    const container = document.getElementById("chat-history");
+    container.innerHTML = chatSessions.map(s => `
+      <div class="history-item ${s.id === sessionId ? 'active' : ''}" onclick="switchSession('${s.id}', '${s.preview}')">
+        ${s.preview}…
+      </div>
+    `).join("");
+  }
+
+  function switchSession(id, preview) {
+    sessionId = id;
+    document.getElementById("session-display").textContent = `session: ${id.slice(0, 8)}`;
+    document.querySelectorAll(".history-item").forEach(i => i.classList.remove("active"));
+    event.target.classList.add("active");
+    newChat();
+    // Note: message history is stored server-side by session_id in ConversationBufferWindowMemory
+  }
+</script>
+</body>
+</html>
